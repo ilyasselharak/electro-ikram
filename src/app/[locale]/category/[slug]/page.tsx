@@ -3,13 +3,14 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link, permanentRedirect } from "@/i18n/navigation";
-import { getCategoryBySlug, getListing } from "@/lib/convex-server";
+import { getCategoryBySlug, getListing, getSettings } from "@/lib/convex-server";
 import { buildMetadata, getBaseUrl } from "@/lib/seo";
+import { categorySeoDescription, categorySeoTitle } from "@/lib/seo-text";
 import { isFiltered, parseListingParams, toSearchString } from "@/lib/listing";
 import { Breadcrumbs, type Crumb } from "@/components/store/breadcrumbs";
 import { ListingView } from "@/components/store/listing/listing-view";
 import { loc } from "@/lib/format";
-import type { AppLocale } from "@/lib/site";
+import { SITE_NAME, type AppLocale } from "@/lib/site";
 
 export const revalidate = 60;
 
@@ -27,13 +28,23 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const t = await getTranslations({ locale, namespace: "meta" });
   const name = loc(c, "name", locale);
   const seoTitle = loc(c.seo, "title", locale);
-  const description = loc(c.seo, "description", locale) || loc(c, "description", locale) || undefined;
   const pageSuffix = lp.page > 1 ? ` — ${t("page", { page: lp.page })}` : "";
-  const base = await getBaseUrl();
+  const [base, settings, listing] = await Promise.all([
+    getBaseUrl(),
+    getSettings({}),
+    // Unfiltered first page: only used for the real brands in this category (facets).
+    getListing({ categorySlug: c.slug }),
+  ]);
+  const store = settings.storeName || SITE_NAME;
+  const brands = (listing?.facets.brands ?? []).map((b) => b.name);
+  // Hand-written SEO fields win; otherwise a category-specific fallback (src/lib/seo-text.ts).
+  const description =
+    loc(c.seo, "description", locale) || categorySeoDescription({ name, brands, locale, store });
   return buildMetadata({
     locale,
     path: `/category/${c.slug}`,
-    title: `${seoTitle || name}${pageSuffix}`,
+    title: `${seoTitle || categorySeoTitle({ name, brands, locale, store })}${pageSuffix}`,
+    absoluteTitle: !seoTitle,
     description,
     keywords: c.seo?.keywords,
     canonical: c.seo?.canonicalUrl || (lp.page > 1 ? `${base}/${locale}/category/${c.slug}${toSearchString({ page: lp.page })}` : undefined),

@@ -35,8 +35,11 @@ export async function buildMetadata(input: PageMetaInput): Promise<Metadata> {
   const seo = settings.seo;
   const isAr = input.locale === "ar";
   const siteTitle = (isAr ? seo.siteTitleAr : seo.siteTitleFr) || SITE_NAME;
-  const description =
-    input.description || (isAr ? seo.siteDescriptionAr : seo.siteDescriptionFr) || undefined;
+  const noindexPage = !!input.noindex;
+  // Noindex pages never fall back to the home description (only a page-specific one, or none).
+  const description = noindexPage
+    ? input.description || null
+    : input.description || (isAr ? seo.siteDescriptionAr : seo.siteDescriptionFr) || null;
   const url = `${base}/${input.locale}${input.path}`;
   const canonical = input.canonical || url;
   const image = ogImageUrl(input.image) ?? ogImageUrl(seo.ogImage ?? null);
@@ -56,18 +59,21 @@ export async function buildMetadata(input: PageMetaInput): Promise<Metadata> {
     keywords: keywords.length ? keywords : undefined,
     alternates: {
       canonical,
-      languages: {
-        fr: `${base}/fr${input.path}`,
-        ar: `${base}/ar${input.path}`,
-        "x-default": `${base}/ar${input.path}`,
-      },
+      // hreflang only on indexable pages.
+      languages: noindexPage
+        ? undefined
+        : {
+            fr: `${base}/fr${input.path}`,
+            ar: `${base}/ar${input.path}`,
+            "x-default": `${base}/ar${input.path}`,
+          },
     },
     openGraph: {
       type: input.type ?? "website",
       url,
       siteName: settings.storeName || SITE_NAME,
       title: input.ogTitle || input.title || siteTitle,
-      description: input.ogDescription || description,
+      description: input.ogDescription || description || undefined,
       locale: isAr ? "ar_MA" : "fr_MA",
       alternateLocale: isAr ? ["fr_MA"] : ["ar_MA"],
       images: image ? [{ url: image, width: 1200, height: 630 }] : undefined,
@@ -75,7 +81,7 @@ export async function buildMetadata(input: PageMetaInput): Promise<Metadata> {
     twitter: {
       card: image ? "summary_large_image" : "summary",
       title: input.ogTitle || input.title || siteTitle,
-      description: input.ogDescription || description,
+      description: input.ogDescription || description || undefined,
       images: image ? [image] : undefined,
       site: seo.twitterHandle || undefined,
     },
