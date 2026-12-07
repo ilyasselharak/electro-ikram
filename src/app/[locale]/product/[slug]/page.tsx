@@ -5,6 +5,7 @@ import { Banknote, Headset, ShieldCheck, Truck } from "lucide-react";
 import { Link, permanentRedirect } from "@/i18n/navigation";
 import { getProductBySlug, getRelated, getSettings } from "@/lib/convex-server";
 import { buildMetadata, getBaseUrl, productJsonLd } from "@/lib/seo";
+import { productSeoDescription, productSeoTitle } from "@/lib/seo-text";
 import { formatPrice, loc } from "@/lib/format";
 import { Breadcrumbs, type Crumb } from "@/components/store/breadcrumbs";
 import { ProductGallery } from "@/components/store/product/gallery";
@@ -18,7 +19,7 @@ import { Price } from "@/components/store/price";
 import { ProductRail } from "@/components/store/product-grid";
 import { SectionHeader } from "@/components/store/section-header";
 import { JsonLd } from "@/components/shared/json-ld";
-import type { AppLocale } from "@/lib/site";
+import { SITE_NAME, type AppLocale } from "@/lib/site";
 
 export const revalidate = 60;
 
@@ -36,15 +37,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = res.product;
   const name = loc(p, "name", locale);
   const seo = p.seo;
+  const settings = await getSettings({});
+  const store = settings.storeName || SITE_NAME;
+  // Hand-written SEO fields win; otherwise build a clean fallback (src/lib/seo-text.ts).
+  const seoTitle = loc(seo, "title", locale);
   const description =
     loc(seo, "description", locale) ||
-    loc(p, "shortDescription", locale) ||
-    loc(p, "description", locale).slice(0, 160) ||
-    undefined;
+    productSeoDescription({
+      name,
+      brand: p.brand?.name,
+      description: loc(p, "shortDescription", locale) || loc(p, "description", locale),
+      warranty: loc(p, "warranty", locale),
+      locale,
+      store,
+    });
   return buildMetadata({
     locale,
     path: `/product/${p.slug}`,
-    title: loc(seo, "title", locale) || `${name}${p.brand ? ` — ${p.brand.name}` : ""}`,
+    title: seoTitle || productSeoTitle({ name, brand: p.brand?.name, locale, store }),
+    absoluteTitle: !seoTitle,
     description,
     keywords: [seo?.focusKeyword, ...(seo?.keywords ?? [])].filter((k): k is string => !!k),
     canonical: seo?.canonicalUrl,

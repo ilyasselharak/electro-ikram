@@ -16,7 +16,6 @@ const STATIC_PATHS = [
   { path: "/returns-policy", priority: 0.3, freq: "yearly" as const },
   { path: "/privacy-policy", priority: 0.2, freq: "yearly" as const },
   { path: "/terms", priority: 0.2, freq: "yearly" as const },
-  { path: "/track-order", priority: 0.3, freq: "yearly" as const },
 ];
 
 /** Dynamic multilingual sitemap with hreflang alternates for every URL. */
@@ -26,7 +25,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const both = (path: string, extra: Omit<MetadataRoute.Sitemap[number], "url" | "alternates">) =>
     (["fr", "ar"] as const).map((locale) => ({
       url: `${base}/${locale}${path}`,
-      alternates: { languages: { fr: `${base}/fr${path}`, ar: `${base}/ar${path}` } },
+      alternates: {
+        // Same targets as the pages' hreflang (src/lib/seo.ts buildMetadata): x-default = Arabic.
+        languages: { fr: `${base}/fr${path}`, ar: `${base}/ar${path}`, "x-default": `${base}/ar${path}` },
+      },
       ...extra,
     }));
 
