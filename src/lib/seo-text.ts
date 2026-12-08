@@ -135,6 +135,19 @@ function escapeRe(s: string) {
 }
 
 /**
+ * Lower-case copy of `s` without accents, the same length as `s` (one character per
+ * UTF-16 unit), so match positions found in it are valid in `s`: "Génial" -> "genial".
+ */
+function fold(s: string): string {
+  let out = "";
+  for (const c of s.split("")) {
+    const f = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    out += f.length === 1 ? f : c;
+  }
+  return out;
+}
+
+/**
  * Turns a supplier name ("REFREGIRATEUR LG 2 PORTES STATIQUE 275L NET INOX") into readable
  * case ("Réfrigérateur LG 2 portes statique 275L net inox"). Model codes (any word with a digit),
  * known acronyms and mixed-case words are kept as written. Arabic text is returned unchanged.
@@ -159,19 +172,33 @@ export function readableName(raw: string, brand?: string | null): string {
   s = words.join(" ");
   // "machine a laver" -> "machine à laver"
   s = s.replace(/\b(machine|machines)\s+a\s+(laver|café|cafe)\b/gi, "$1 à $2");
-  // Drop a repeated brand ("Samsung … Samsung").
+  // Drop a repeated brand ("Samsung … Samsung"), ignoring accents and case ("Hüst … Hust").
   if (brandName) {
-    const re = new RegExp(`\\b${escapeRe(brandName)}\\b`, "gi");
+    const re = new RegExp(`\\b${escapeRe(fold(brandName))}\\b`, "g");
+    const folded = fold(s);
+    let out = "";
+    let last = 0;
     let seen = false;
-    s = collapse(s.replace(re, (m) => (seen ? "" : ((seen = true), m))));
+    for (const m of folded.matchAll(re)) {
+      if (!seen) {
+        seen = true;
+        continue;
+      }
+      out += s.slice(last, m.index);
+      last = m.index + m[0].length;
+    }
+    s = collapse(out + s.slice(last));
   }
   return s ? s[0].toUpperCase() + s.slice(1) : s;
 }
 
-/** Name plus the brand when the name does not already contain it. */
+/**
+ * Name plus the brand when the name does not already contain it. Accents and case are
+ * ignored, so "Réfrigérateur Génial …" with brand "Genial" does not repeat the brand.
+ */
 function nameWithBrand(name: string, brand: string) {
   if (!brand) return name;
-  const has = new RegExp(`(^|[^\\p{L}])${escapeRe(brand)}([^\\p{L}]|$)`, "iu").test(name);
+  const has = new RegExp(`(^|[^\\p{L}])${escapeRe(fold(brand))}([^\\p{L}]|$)`, "u").test(fold(name));
   return has ? name : `${name} ${brand}`;
 }
 
@@ -179,6 +206,50 @@ function nameWithBrand(name: string, brand: string) {
 function mainSegment(name: string) {
   const seg = name.split(/\s[-–—|]\s|,\s/)[0].trim();
   return seg.length >= 15 ? seg : name;
+}
+
+/* ------------------------------ Model number ------------------------------ */
+
+/** Labels that name the manufacturer's model number ("Modèle", "Référence", "Model", "MPN"). */
+const MODEL_LABEL = /^(?:mod[eè]le|model|r[ée]f[ée]rence|r[ée]f\.?|mpn|num[ée]ro de mod[eè]le)$/i;
+/** A model code: letters and digits, no spaces (GR-B302PQCF, CBE50, WMA-10KG1004-TL.PLC). */
+const MODEL_CODE = /^(?=[^\s]*\p{L})(?=[^\s]*\d)[\p{L}\d][\p{L}\d./_-]{1,38}[\p{L}\d]$/u;
+
+function cleanModel(value: string, sku: string | undefined) {
+  const v = collapse(value.replace(/[*_`]/g, "")).replace(/[.,;]+$/, "");
+  if (!MODEL_CODE.test(v)) return undefined;
+  if (/^ED-/i.test(v) || (sku && v.toLowerCase() === sku.toLowerCase())) return undefined; // internal code
+  return v;
+}
+
+/**
+ * The manufacturer's model number, only when the product record states it: a spec row
+ * labelled "Modèle"/"Référence"/…, else a "Modèle : …" line in the description.
+ * Supplier references ("Référence fournisseur") and the internal ED- code are never used.
+ * Returns undefined when there is none, or when the record gives two different ones.
+ */
+export function productModelNumber(input: {
+  specs?: { labelFr: string; valueFr: string }[];
+  description?: string | null;
+  sku?: string;
+}): string | undefined {
+  const found = new Set<string>();
+  for (const spec of input.specs ?? []) {
+    if (!MODEL_LABEL.test(collapse(spec.labelFr.replace(/[*_:`]/g, "")))) continue;
+    const v = cleanModel(spec.valueFr, input.sku);
+    if (v) found.add(v);
+  }
+  if (found.size === 0 && input.description) {
+    for (const raw of input.description.replace(/\r/g, "").split("\n")) {
+      const line = raw.replace(/^\s*(?:[-*•·]+\s*)?/, "").replace(/[*_`]/g, "").trim();
+      const m = line.match(/^(mod[eè]le|model|r[ée]f[ée]rence|mpn)\s*(?::|\t)?\s*(\S+)$/i);
+      if (!m) continue;
+      const v = cleanModel(m[2], input.sku);
+      if (v) found.add(v);
+    }
+  }
+  if (found.size !== 1) return undefined;
+  return [...found][0];
 }
 
 /* --------------------------------- Titles --------------------------------- */

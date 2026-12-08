@@ -4,6 +4,7 @@ import { getSettings } from "./convex-server";
 import { ogImageUrl, cldUrl, type ImageAsset } from "./cloudinary";
 import { SITE_URL, SITE_NAME, type AppLocale } from "./site";
 import { formatPrice } from "./format";
+import { productModelNumber } from "./seo-text";
 
 export async function getBaseUrl() {
   const settings = await getSettings({});
@@ -179,6 +180,7 @@ type ProductForLd = {
   nameAr: string;
   sku: string;
   barcode?: string;
+  specs?: { labelFr: string; valueFr: string }[];
   price: number;
   stock: number;
   images: ImageAsset[];
@@ -204,7 +206,8 @@ export function productJsonLd(base: string, locale: AppLocale, p: ProductForLd, 
     name: isAr ? p.nameAr : p.nameFr,
     sku: p.sku,
     gtin13: p.barcode && /^\d{13}$/.test(p.barcode) ? p.barcode : undefined,
-    mpn: p.sku,
+    // Manufacturer model number only when the product record states it; never the internal ED- code.
+    mpn: productModelNumber({ specs: p.specs, description: p.descriptionFr, sku: p.sku }),
     description: description?.slice(0, 5000),
     image: p.images.map((img) => cldUrl(img, { width: 1200 })).filter(Boolean),
     brand: p.brandDetail ? { "@type": "Brand", name: p.brandDetail.name } : undefined,

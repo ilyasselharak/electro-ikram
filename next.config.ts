@@ -21,6 +21,12 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
   },
   poweredByHeader: false,
+  // The bare domain always opens the Arabic home (routing.defaultLocale, no language
+  // detection), so tell search engines it is permanent: 308, query string kept.
+  // next.config redirects run before the proxy, so next-intl's 307 never sees "/".
+  async redirects() {
+    return [{ source: "/", destination: "/ar", permanent: true }];
+  },
   async headers() {
     return [
       {
