@@ -5,6 +5,7 @@ import { ogImageUrl, cldUrl, type ImageAsset } from "./cloudinary";
 import { SITE_URL, SITE_NAME, type AppLocale } from "./site";
 import { formatPrice } from "./format";
 import { productModelNumber } from "./seo-text";
+import { markdownToPlainText } from "./markdown";
 
 export async function getBaseUrl() {
   const settings = await getSettings({});
@@ -198,7 +199,9 @@ type ProductForLd = {
 /** Product JSON-LD with an accurate Offer (price in MAD, live availability) and approved-review rating. */
 export function productJsonLd(base: string, locale: AppLocale, p: ProductForLd, deliveryFee: number) {
   const isAr = locale === "ar";
-  const description = (isAr ? p.shortDescriptionAr || p.descriptionAr : p.shortDescriptionFr || p.descriptionFr) || undefined;
+  // Plain text only: Markdown markers (#, **, "* ") are removed (EIK-021).
+  const description =
+    markdownToPlainText(isAr ? p.shortDescriptionAr || p.descriptionAr : p.shortDescriptionFr || p.descriptionFr) || undefined;
   const priceValidUntil = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10);
   return {
     "@context": "https://schema.org",
