@@ -13,6 +13,7 @@ import { PurchasePanel } from "@/components/store/product/purchase-panel";
 import { ViewTracker } from "@/components/store/product/view-tracker";
 import { RecentlyViewed } from "@/components/store/product/recently-viewed";
 import { ProductReviews } from "@/components/store/product/reviews";
+import { ProductDescription } from "@/components/store/product/description";
 import { WishlistButton } from "@/components/store/account/wishlist-button";
 import { Stars } from "@/components/store/stars";
 import { Price } from "@/components/store/price";
@@ -196,9 +197,7 @@ export default async function ProductPage({ params }: Props) {
         <div className="mt-14 grid gap-8 lg:grid-cols-[1.5fr_1fr]">
           <section aria-labelledby="desc" className="rounded-2xl border p-6 sm:p-8">
             <h2 id="desc" className="text-xl font-bold text-navy">{t("product.description")}</h2>
-            <div className="mt-4 whitespace-pre-line leading-relaxed text-foreground/85">
-              {description || t("product.noDescription")}
-            </div>
+            <ProductDescription text={description || t("product.noDescription")} />
           </section>
           <div className="space-y-8">
             {p.specs.length > 0 && (
