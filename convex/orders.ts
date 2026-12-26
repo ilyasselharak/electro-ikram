@@ -275,6 +275,7 @@ export const create = mutation({
       isRead: false,
     });
     await ctx.scheduler.runAfter(0, internal.notifications.emailNewOrder, { orderId });
+    await ctx.scheduler.runAfter(0, internal.darnaOrders.send, { orderId });
 
     return { orderNumber, accessToken };
   },
