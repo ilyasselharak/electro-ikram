@@ -16,7 +16,7 @@ import { Header } from "@/components/store/header";
 import { Footer } from "@/components/store/footer";
 import { WhatsappFab } from "@/components/store/whatsapp-fab";
 import { AccountGuard } from "@/components/store/account/account-guard";
-import { GoogleTagManager } from "@/components/shared/google-tag-manager";
+import { GoogleTagManager, GoogleTagManagerNoScript } from "@/components/shared/google-tag-manager";
 import { DEFAULT_THEME, themeCss } from "@convex/lib/theme";
 import type { AppLocale } from "@/lib/site";
 import "../globals.css";
@@ -94,6 +94,7 @@ export default async function LocaleLayout({
         <style dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />
       </head>
       <body className="flex min-h-dvh flex-col bg-white text-foreground antialiased">
+        <GoogleTagManagerNoScript />
         <NextIntlClientProvider>
           <PublicConvexProvider>
             <StoreSettingsProvider value={settings}>
